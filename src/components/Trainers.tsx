@@ -4,6 +4,7 @@ import { PERSON_LABEL } from '../types'
 import { estimateDuration, speak } from '../lib/speech'
 import { useTyping } from '../lib/useTyping'
 import { blankOut, checkSpelling, normalize } from '../lib/spell'
+import type { SpellIssue } from '../lib/spell'
 import { LetterKeyboard } from './LetterKeyboard'
 
 interface TrainerProps {
@@ -12,6 +13,8 @@ interface TrainerProps {
   hint?: boolean
   /** 桌面端可收起屏幕键盘 */
   showKeyboard?: boolean
+  /** 严格校核大小写和空格（英语词书）。关掉则回到宽松判定 */
+  strict?: boolean
   /** usedHint：答题前听过发音。拼对了也只能算半掌握 */
   /**
    * skipped：这一关没真写，是上一关已经证明会了、按回车跳过的。
@@ -26,10 +29,11 @@ interface TrainerProps {
 }
 
 /**
- * 比对答案时忽略标点、大小写和空格。
- * 词表里有 "Washington, D.C."、"p.m."、"Mid-Autumn Festival" 这类词，
- * 键盘上根本没有句点和逗号，严格要求标点只会让孩子卡死。
- * 拼写训练要抓的是字母序列对不对，不是标点。
+ * 答完给结果。标点（连字符、撇号、句点）一律不苛求 —— 词表里有
+ * "Washington, D.C."、"Mid-Autumn Festival" 这类词，键盘上没句点逗号。
+ *
+ * 大小写和空格错的时候要单独点出来：只显示"正确拼写"的话，孩子看着
+ * `india` 和 `India` 一模一样，根本不知道自己错在哪。
  */
 function ResultBanner({
   ok,
@@ -39,6 +43,7 @@ function ResultBanner({
   article,
   pos,
   accentOnly,
+  issues = [],
   skipped,
 }: {
   ok: boolean
@@ -51,6 +56,8 @@ function ResultBanner({
   pos?: string
   /** 字母对但重音写错了 */
   accentOnly?: boolean
+  /** 严格模式下判错的具体原因 */
+  issues?: SpellIssue[]
   /** 这一关是回车跳过的 —— 不能显示成"答对了"，那是上一关的功劳 */
   skipped?: boolean
 }) {
@@ -72,6 +79,16 @@ function ResultBanner({
       {accentOnly && (
         <div className="mt-1.5 text-[11px] opacity-80">
           字母都对，注意重音符号：{word}
+        </div>
+      )}
+      {issues.includes('case') && (
+        <div className="mt-1.5 text-[11px] opacity-80">
+          字母都对，注意大小写：{word}
+        </div>
+      )}
+      {issues.includes('space') && (
+        <div className="mt-1.5 text-[11px] opacity-80">
+          字母都对，注意空格：{word}
         </div>
       )}
       {note && <div className="mt-1.5 text-[11px] opacity-60">{note}</div>}
@@ -196,13 +213,15 @@ function PeekButton({ used, onClick }: { used: boolean; onClick: () => void }) {
 }
 
 /** 环节一：拼写 —— 先自己拼，写完再听发音验证 */
-export function SpellTrainer({ entry, hint, showKeyboard = true, onDone }: TrainerProps) {
+export function SpellTrainer({ entry, hint, strict = false, showKeyboard = true, onDone }: TrainerProps) {
   const [value, setValue] = useState('')
   const [checked, setChecked] = useState(false)
   const [ok, setOk] = useState(false)
   const [usedHint, setUsedHint] = useState(false)
   /** 字母都对，只是重音符号写错了 */
   const [accentOnly, setAccentOnly] = useState(false)
+  /** 严格模式下错在大小写还是空格，用于针对性提示 */
+  const [issues, setIssues] = useState<SpellIssue[]>([])
   const { arm, manual, clear } = useAdvance(onDone)
   // 必须用 ref：submit 里赋值后会触发 re-render，
   // 用普通变量的话按钮的 onClick 闭包会拿到 null，点了没反应
@@ -214,15 +233,17 @@ export function SpellTrainer({ entry, hint, showKeyboard = true, onDone }: Train
     setOk(false)
     setUsedHint(false)
     setAccentOnly(false)
+    setIssues([])
     return () => clear()
   }, [entry.id])
 
   const submit = () => {
     if (checked || value.trim() === '') return
-    const r = checkSpelling(value, entry.word)
+    const r = checkSpelling(value, entry.word, strict)
     setChecked(true)
     setOk(r.ok)
     setAccentOnly(r.accentOnly)
+    setIssues(r.issues)
     // 重音写错也算过，但和"听了提示"一样按半掌握记，别让孩子觉得重音无所谓
     const penalized = usedHint || r.accentOnly
     // 写完才发音：让孩子先自己拼，再用耳朵验证
@@ -307,6 +328,7 @@ export function SpellTrainer({ entry, hint, showKeyboard = true, onDone }: Train
                 article={entry.article}
                 pos={entry.pos}
                 accentOnly={accentOnly}
+                issues={issues}
               />
             </div>
             <div className="land:w-44 land:shrink-0">
@@ -331,6 +353,8 @@ export function SpellTrainer({ entry, hint, showKeyboard = true, onDone }: Train
           onSubmit={submit}
           visible={showKeyboard}
           lang={entry.lang}
+          allowCase={strict}
+          resetKey={entry.id}
         />
       </div>
     </div>
@@ -347,6 +371,7 @@ export function ExampleTrainer({
   entry,
   showKeyboard = true,
   canSkip = false,
+  strict = false,
   onDone,
 }: TrainerProps & { canSkip?: boolean }) {
   const [value, setValue] = useState('')
@@ -355,6 +380,8 @@ export function ExampleTrainer({
   const [usedHint, setUsedHint] = useState(false)
   /** 字母都对，只是重音符号写错了 */
   const [accentOnly, setAccentOnly] = useState(false)
+  /** 严格模式下错在大小写还是空格，用于针对性提示 */
+  const [issues, setIssues] = useState<SpellIssue[]>([])
   /** 这一关是按回车跳过的，不是真写了一遍 */
   const [skipped, setSkipped] = useState(false)
   const { arm, manual, clear } = useAdvance(onDone)
@@ -371,6 +398,7 @@ export function ExampleTrainer({
     setOk(false)
     setUsedHint(false)
     setAccentOnly(false)
+    setIssues([])
     setSkipped(false)
     return () => clear()
   }, [entry.id])
@@ -394,10 +422,11 @@ export function ExampleTrainer({
       )
       return
     }
-    const r = checkSpelling(value, entry.word)
+    const r = checkSpelling(value, entry.word, strict)
     setChecked(true)
     setOk(r.ok)
     setAccentOnly(r.accentOnly)
+    setIssues(r.issues)
     // 重音写错也算过，但和"听了提示"一样按半掌握记，别让孩子觉得重音无所谓
     const penalized = usedHint || r.accentOnly
     // 填完才读整句，否则等于把答案念出来了
@@ -486,6 +515,7 @@ export function ExampleTrainer({
                 article={entry.article}
                 pos={entry.pos}
                 accentOnly={accentOnly}
+                issues={issues}
                 skipped={skipped}
               />
             </div>
@@ -511,6 +541,8 @@ export function ExampleTrainer({
           onSubmit={submit}
           visible={showKeyboard}
           lang={entry.lang}
+          allowCase={strict}
+          resetKey={entry.id}
         />
       </div>
     </div>

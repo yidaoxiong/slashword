@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { EXTRA_KEYS } from '../core/lang'
 import type { Lang } from '../types'
 
@@ -10,6 +11,10 @@ interface Props {
   visible?: boolean
   /** 词库语言，决定要不要多一行特殊字符（西语的 ñ 和重音） */
   lang?: Lang
+  /** 要不要给大写切换键。英语词书有 India / PE / Mid-Autumn 这类词 */
+  allowCase?: boolean
+  /** 换词/换环节时把大写状态清掉，免得上一题的 ⇧ 带到下一题 */
+  resetKey?: string
 }
 
 const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
@@ -21,8 +26,17 @@ export function LetterKeyboard({
   disabled,
   visible = true,
   lang = 'en',
+  allowCase = false,
+  resetKey,
 }: Props) {
   const extra = EXTRA_KEYS[lang] ?? []
+  const [caps, setCaps] = useState(false)
+
+  useEffect(() => setCaps(false), [resetKey])
+
+  /** 大写状态下把字母键整体抬成大写，孩子看得见当前状态 */
+  const keyChar = (ch: string) => (caps ? ch.toUpperCase() : ch)
+
   if (!visible) {
     return (
       <div className="mt-5 rounded-xl bg-neutral-50 px-4 py-3">
@@ -76,17 +90,31 @@ export function LetterKeyboard({
               key={ch}
               type="button"
               disabled={disabled}
-              onClick={() => onKey(ch)}
+              onClick={() => onKey(keyChar(ch))}
               className="kb-key relative flex-1 rounded-lg bg-white font-medium text-neutral-800 shadow-sm ring-1 ring-black/8 active:bg-brand-50 disabled:opacity-40"
             >
-              {ch}
+              {keyChar(ch)}
             </button>
           ))}
         </div>
       ))}
 
-      {/* 空格 / 连字符 / 退格 / 确定 挤在一行：手机上每一行都是钱 */}
+      {/* 空格 / 连字符 / 大写 / 退格 / 确定 挤在一行：手机上每一行都是钱 */}
       <div className="kb-row flex justify-center">
+        {allowCase && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setCaps((v) => !v)}
+            className={`kb-key relative w-10 shrink-0 rounded-lg text-[15px] font-medium shadow-sm ring-1 active:bg-neutral-100 disabled:opacity-40 ${
+              caps
+                ? 'bg-brand-500 text-white ring-brand-500'
+                : 'bg-white text-neutral-600 ring-black/8'
+            }`}
+          >
+            ⇧
+          </button>
+        )}
         <button
           type="button"
           disabled={disabled}

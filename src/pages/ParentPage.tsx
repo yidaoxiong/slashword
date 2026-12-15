@@ -236,6 +236,20 @@ export function ParentPage() {
             className="h-4 w-4 accent-[#7132f5]"
           />
         </label>
+
+        <label className="mt-3 flex items-center justify-between text-[12px] text-neutral-500">
+          <span>校核大小写和空格</span>
+          <input
+            type="checkbox"
+            checked={config.strictSpelling}
+            onChange={(e) => void setConfig({ strictSpelling: e.target.checked })}
+            className="h-4 w-4 accent-[#7132f5]"
+          />
+        </label>
+        <div className="mt-1 text-[11px] text-neutral-300">
+          只管英语两本词书：India、PE、national park 写错大小写或空格会判错。
+          关掉就回到原来只看字母对不对
+        </div>
       </div>
 
       {/* 挑哪几课参与打卡。放设置之后 —— 它管的是"学什么"，比"怎么学"更基础 */}

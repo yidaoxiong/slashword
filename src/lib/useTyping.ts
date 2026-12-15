@@ -42,7 +42,10 @@ export function useTyping(params: {
       // 键盘敲了没反应，孩子只会以为是自己按错了。
       if (e.key.length === 1 && /^[\p{L} '\-¿¡]$/u.test(e.key)) {
         e.preventDefault()
-        onChar(e.key.toLowerCase())
+        // 不能 toLowerCase()：英语词书要校核大小写，这里转小写的话
+        // 物理键盘永远敲不出 India / PE，严格校核就成了死局。
+        // 宽松模式本来就走 normalize() 归一，原样传也没影响
+        onChar(e.key)
       }
     }
 

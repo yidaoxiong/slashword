@@ -131,6 +131,7 @@ export function LearnPage() {
             entry={entry}
             candidates={entries}
             hint={config.spellHint}
+            strict={config.strictSpelling && entry.lang === 'en'}
             showKeyboard={showKeyboard}
             onDone={(ok, input, usedHint) =>
               void submitSkill('spell', ok, input, usedHint)
@@ -141,6 +142,7 @@ export function LearnPage() {
           <ExampleTrainer
             entry={entry}
             candidates={entries}
+            strict={config.strictSpelling && entry.lang === 'en'}
             showKeyboard={showKeyboard}
             // 第一遍（拼写）写对了，第二遍就不用再敲一遍同一个词
             canSkip={session.results.spell === true}
