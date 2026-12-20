@@ -490,6 +490,10 @@ export function ExampleTrainer({
           )}
         </div>
 
+        {/* 键位图。第三关也要打同样的字，参照图得跟着来。
+            只在电脑上有（组件内部判断），手机有屏幕键盘不需要 */}
+        {!checked && <KeyFingerMap />}
+
         {!checked &&
           (canSkip ? (
             <div className="mt-2 text-center text-[12px] text-brand-600 short:mt-1.5">
@@ -816,6 +820,9 @@ export function ConjugationTrainer({
             </span>
           )}
         </div>
+
+        {/* 变位也是要打字的关，参照图得跟着来 */}
+        {!checked && <KeyFingerMap />}
 
         {checked && (
           <div className="pop mt-2 rounded-card bg-neutral-50 px-4 py-2 text-[13px] text-neutral-600">

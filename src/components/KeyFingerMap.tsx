@@ -99,10 +99,22 @@ export function KeyFingerMap() {
         </span>
       </div>
 
-      <div className="mx-auto w-full max-w-[520px]">
+      <div className="mx-auto w-full max-w-[440px]">
+        {/*
+          高度跟着视口缩：min(200px, 20vh)。
+          矮窗口（笔记本浏览器 700px 左右）上整块能省下 50 多 px，
+          卡片才不会被底部导航栏切到。SVG 按 viewBox 等比缩放，
+          字和键不会失真，只是整体变小 —— 参照图本来就该随屏幕缩。
+        */}
         <svg
           viewBox={`0 0 ${VBW} ${VBH}`}
-          style={{ width: '100%', height: 'auto', display: 'block' }}
+          style={{
+            height: 'min(200px, 20vh)',
+            width: 'auto',
+            maxWidth: '100%',
+            display: 'block',
+            margin: '0 auto',
+          }}
         >
           {ROWS.map((row, ri) =>
             row.map((k, i) => {
@@ -180,11 +192,11 @@ export function KeyFingerMap() {
         </svg>
       </div>
 
-      <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
+      <div className="mt-2 flex flex-wrap justify-center gap-x-2.5 gap-y-0.5">
         {LEGEND_ORDER.map((k) => (
           <div
             key={k}
-            className="flex items-center gap-1.5 text-[11px] text-neutral-500"
+            className="flex items-center gap-1 text-[10px] text-neutral-500"
           >
             <span
               className="inline-block h-2.5 w-2.5 rounded-full"
