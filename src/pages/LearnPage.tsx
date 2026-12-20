@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { activeSkillsFor } from '../core/queue'
 import type { Skill } from '../types'
+import { HistoryPanel } from '../components/HistoryPanel'
 import {
   ConjugationTrainer,
   DefinitionTrainer,
@@ -29,8 +30,21 @@ function skillTitle(skill: Skill, order: number): string {
 }
 
 export function LearnPage() {
-  const { entry, session, config, queue, idx, entries, catalog, submitSkill } =
-    useAppStore()
+  const {
+    entry,
+    session,
+    config,
+    queue,
+    idx,
+    entries,
+    catalog,
+    submitSkill,
+    practiceCard,
+  } = useAppStore()
+
+  const [showHistory, setShowHistory] = useState(false)
+  /** 重新打卡成功后的一行提示 */
+  const [note, setNote] = useState('')
 
   /**
    * 什么时候默认亮出屏幕键盘。
@@ -101,6 +115,13 @@ export function LearnPage() {
           {skillTitle(skill, session.skillIdx + 1)}
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowHistory(true)}
+            className="rounded-md px-2 py-1 text-[11px] text-neutral-400 ring-1 ring-black/5 active:bg-neutral-50"
+          >
+            打卡历史
+          </button>
           <button
             type="button"
             onClick={() => setShowKeyboard((v) => !v)}
@@ -179,6 +200,29 @@ export function LearnPage() {
           .filter(Boolean)
           .join(' · ')}
       </div>
+
+      {/* 重新打卡成功的提示。浮在底部导航之上 —— 导航是 fixed 定位的 */}
+      {note && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4">
+          <div className="rounded-full bg-neutral-900/90 px-4 py-2 text-[12px] text-white shadow-lg">
+            {note}
+          </div>
+        </div>
+      )}
+
+      {showHistory && (
+        <HistoryPanel
+          onClose={() => setShowHistory(false)}
+          onPractice={async (cardId) => {
+            const r = await practiceCard(cardId)
+            if (r.ok) {
+              setNote('已排进今天的队列 —— 答完当前这道就轮到它')
+              setTimeout(() => setNote(''), 3200)
+            }
+            return r
+          }}
+        />
+      )}
     </div>
   )
 }

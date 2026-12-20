@@ -12,6 +12,10 @@
   --color-ok-soft: #e1f5ee;
   --color-bad: #e24b4a;
   --color-bad-soft: #fcebeb;
+  /* 中间档：记忆程度「一般」。要复习用红色、牢了用绿色，
+     中间那档没颜色，缺一个黄色 */
+  --color-warn: #c47f17;
+  --color-warn-soft: #fdf3e0;
 
   --radius-card: 12px;
   --font-sans: 'IBM Plex Sans', -apple-system, 'PingFang SC', 'Microsoft YaHei',

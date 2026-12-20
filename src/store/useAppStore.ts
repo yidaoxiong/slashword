@@ -135,6 +135,13 @@ interface AppState {
     count: number,
     kind?: 'new' | 'weak',
   ) => Promise<{ added: number; reason?: string }>
+  /**
+   * 把某个词重新排进今天的队列（打卡历史里"重新打卡这个词"）。
+   *
+   * 插在**当前这道题之后**，不是把当前题顶掉 ——
+   * 孩子正在做的题被换掉，体验很差。答完手上这道就轮到它了。
+   */
+  practiceCard: (cardId: string) => Promise<{ ok: boolean; reason?: string }>
 }
 
 export type AddMoreResult = { added: number; reason?: string }
@@ -818,6 +825,78 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (s) await saveProgress(nextQueue, get().idx, s, set)
     }
     return { added: added.length }
+  },
+
+  /**
+   * 把某个词重新排进今天的队列（打卡历史里"重新打卡这个词"）。
+   *
+   * 学习途中：插在**当前这道题之后**，不把当前题顶掉 ——
+   *   孩子正在做的题被换掉，体验很差。答完手上这道就轮到它了。
+   * 已经打完卡：排到队尾并重新进入学习，直接从这个词开始。
+   */
+  async practiceCard(cardId) {
+    const { queue, idx, session, phase, checkin } = get()
+
+    const card = await repo.getCard(cardId)
+    if (!card) return { ok: false, reason: '找不到这个词的卡片' }
+
+    // 已经在队列里就别重复排 —— 排两次等于让孩子连做两遍同一个词
+    if (queue.some((q) => q.cardId === cardId)) {
+      return { ok: false, reason: '这个词已经在今天的队列里了' }
+    }
+
+    // 词条：卡片里存的 entryIds[0] 是位置编号，词表一清洗就指向别的词，
+    // 拿不到就按 wordKey 反查
+    let entry = await repo.getEntry(card.entryIds[0])
+    if (!entry) {
+      const list = await repo.listEntries(card.book)
+      entry = resolveEntry(list, card)
+    }
+    if (!entry) return { ok: false, reason: '这个词已经不在词表里了' }
+
+    const item: QueueItem = {
+      cardId: card.id,
+      entryId: entry.id,
+      word: card.display,
+      isNew: false,
+    }
+
+    // 学习途中插在下一题的位置；已经打完卡就排到队尾
+    const learning = phase === 'learning'
+    const at = learning ? Math.min(idx + 1, queue.length) : queue.length
+    const nextQueue = [...queue]
+    nextQueue.splice(at, 0, item)
+
+    if (learning) {
+      set({ queue: nextQueue })
+      // 队列变了，进度里存的也得跟着换，不然别的设备拿到的是旧队列
+      if (session) await saveProgress(nextQueue, idx, session, set)
+      return { ok: true }
+    }
+
+    // 打完卡（或停在首页）时重新打卡：把打卡状态放回去，重新进入学习。
+    // 不做这一步的话，词排进队列了但没人带着往下走 —— 点了跟没点一样。
+    const reopened: CheckinRecord | null = checkin
+      ? {
+          ...checkin,
+          reviewCount: checkin.reviewCount + 1,
+          completed: false,
+          completedAt: null,
+          // 新一轮重新计时
+          sessionStartedAt: Date.now(),
+          updatedAt: Date.now(),
+        }
+      : null
+    if (reopened) await repo.putCheckin(reopened)
+
+    // 先装数据再切页面：装不上就停在原地说明原因，
+    // 不能切到 learning 让 LearnPage 渲染成空白
+    const ok = await loadItem(at, nextQueue, set)
+    if (!ok) return { ok: false, reason: '这张卡没准备好，回首页重新开始试试' }
+    set({ queue: nextQueue, phase: 'learning', idx: at, checkin: reopened })
+    const s = get().session
+    if (s) await saveProgress(nextQueue, at, s, set)
+    return { ok: true }
   },
 }))
 

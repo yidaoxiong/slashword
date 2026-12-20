@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { nextMilestone } from '../core/reward'
+import { HistoryPanel } from '../components/HistoryPanel'
 
 export function DonePage() {
-  const { checkin, streak, reward, queue, addMore } = useAppStore()
+  const { checkin, streak, reward, queue, addMore, practiceCard } = useAppStore()
   const [adding, setAdding] = useState(false)
   const [msg, setMsg] = useState('')
+  const [showHistory, setShowHistory] = useState(false)
 
   /**
    * 用时。
@@ -100,6 +102,31 @@ export function DonePage() {
         <br />
         连续天数断了就从头数，别断
       </div>
+
+      {/* 历史入口。放在这里是因为"打卡历史"挂在学习页上，
+          而孩子刚打完卡就离开学习页了 —— 只挂在学习页的话，
+          刚学完反而看不到自己的记录 */}
+      <button
+        type="button"
+        onClick={() => setShowHistory(true)}
+        className="mt-4 text-[12px] text-neutral-400 underline underline-offset-4 active:text-neutral-600"
+      >
+        看看打卡历史
+      </button>
+
+      {showHistory && (
+        <HistoryPanel
+          onClose={() => setShowHistory(false)}
+          onPractice={async (cardId) => {
+            const r = await practiceCard(cardId)
+            if (r.ok) {
+              // 重新进入学习了，这个页面马上会被换掉，不用提示
+              setShowHistory(false)
+            }
+            return r
+          }}
+        />
+      )}
     </div>
   )
 }

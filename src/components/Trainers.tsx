@@ -6,6 +6,7 @@ import { useTyping } from '../lib/useTyping'
 import { blankOut, checkSpelling, normalize } from '../lib/spell'
 import type { SpellIssue } from '../lib/spell'
 import { LetterKeyboard } from './LetterKeyboard'
+import { KeyFingerMap } from './KeyFingerMap'
 
 interface TrainerProps {
   entry: WordEntry
@@ -299,6 +300,10 @@ export function SpellTrainer({ entry, hint, strict = false, showKeyboard = true,
             </span>
           )}
         </div>
+
+        {/* 键位图标哪根手指管哪个键。放在输入框正下方 —— 孩子打字时
+            眼睛就在键盘和输入框之间来回。答完就收起来，那会儿已经不用打字了 */}
+        {!checked && <KeyFingerMap />}
 
         {hint && !checked && (
           <div className="mt-2 text-center text-[12px] text-neutral-400 short:mt-1.5">
