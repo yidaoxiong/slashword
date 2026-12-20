@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>设计稿 · 键位图 + 打卡历史</title>
+<style>
+  :root{
+    --brand:#7132f5; --ink:#262626; --muted:#8a8678; --line:rgba(0,0,0,.08);
+    --ok:#1d9e75; --ok-soft:#e1f5ee; --warn:#c47f17; --warn-soft:#fdf3e0; --bad:#e24b4a; --bad-soft:#fcebeb;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#f6f5f8;color:var(--ink);
+       font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+  .wrap{max-width:560px;margin:0 auto;padding:18px 16px 60px}
+  h1{font-size:19px;font-weight:500;margin:0 0 2px}
+  .sub{font-size:13px;color:var(--muted);margin:0 0 16px}
+  .card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;
+        box-shadow:0 1px 3px rgba(0,0,0,.06),0 0 0 .5px var(--line)}
+  h2{font-size:15px;font-weight:500;margin:0 0 4px}
+  .note{font-size:12px;color:var(--muted);margin:0 0 14px}
+
+  /* ---------- 标签切换 ---------- */
+  .tabs{display:flex;gap:6px;margin-bottom:16px;background:#eeecf2;padding:4px;border-radius:12px}
+  .tab{flex:1;height:36px;border:0;border-radius:9px;background:transparent;
+       font-size:14px;color:var(--muted)}
+  .tab.on{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .pane{display:none}
+  .pane.on{display:block}
+
+  /* ---------- 键位图 ---------- */
+  .kb{position:relative;margin:6px 0 4px;padding:6px 0 2px}
+  .krow{display:flex;gap:6px;margin-bottom:6px;justify-content:center}
+  .key{width:44px;height:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+       font-size:15px;font-weight:500;color:#2b2b2b;box-shadow:0 1px 0 rgba(0,0,0,.06)}
+  .key.w{width:64px;font-size:13px}
+  .key.sp{width:210px}
+  .key span{font-size:9px;opacity:.62;margin-left:2px}
+  .cut{position:absolute;inset:0;pointer-events:none}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:14px;padding-top:14px;border-top:.5px solid var(--line)}
+  .lg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .dot{width:11px;height:11px;border-radius:4px}
+  .side{font-size:12px;font-weight:500;margin:12px 0 6px;color:var(--muted)}
+
+  /* ---------- 打卡历史 ---------- */
+  .day{background:#fff;border-radius:14px;margin-bottom:10px;overflow:hidden;
+       box-shadow:0 1px 3px rgba(0,0,0,.06),0 0 0 .5px var(--line)}
+  .dhead{display:flex;align-items:center;gap:10px;padding:13px 14px}
+  .ddate{font-size:14px;font-weight:500}
+  .dmeta{font-size:12px;color:var(--muted)}
+  .dsum{margin-left:auto;font-size:12px;color:var(--muted)}
+  .words{border-top:.5px solid var(--line)}
+  .w{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:.5px solid var(--line);
+     background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+  .w:last-child{border-bottom:0}
+  .w:active{background:#faf9fc}
+  .ww{font-size:15px;min-width:104px}
+  .wcn{font-size:12px;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar{width:74px;height:6px;background:#eeecf2;border-radius:99px;overflow:hidden;flex:none}
+  .bar i{display:block;height:100%;border-radius:99px}
+  .lv{font-size:11px;padding:2px 7px;border-radius:99px;flex:none;min-width:46px;text-align:center}
+  .lv.s{background:var(--ok-soft);color:var(--ok)}
+  .lv.m{background:var(--warn-soft);color:var(--warn)}
+  .lv.w{background:var(--bad-soft);color:var(--bad)}
+  .chev{color:#c5c2cc;font-size:13px;flex:none}
+
+  /* ---------- 抽屉 ---------- */
+  .mask{position:fixed;inset:0;background:rgba(20,18,26,.42);opacity:0;pointer-events:none;
+        transition:.22s;z-index:9}
+  .mask.on{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;
+         padding:18px 16px 28px;transform:translateY(102%);transition:.26s cubic-bezier(.3,.9,.3,1);z-index:10}
+  .sheet.on{transform:translateY(0)}
+  .grab{width:36px;height:4px;border-radius:99px;background:#dedbe6;margin:0 auto 14px}
+  .sword{font-size:22px;font-weight:500}
+  .scn{font-size:13px;color:var(--muted);margin-top:2px}
+  .stat{display:flex;gap:8px;margin:14px 0}
+  .st{flex:1;background:#f6f5f8;border-radius:10px;padding:9px;text-align:center}
+  .st b{display:block;font-size:17px;font-weight:500}
+  .st span{font-size:11px;color:var(--muted)}
+  .primary{width:100%;height:48px;border:0;border-radius:13px;background:var(--brand);color:#fff;font-size:15px;font-weight:500}
+  .ghost{width:100%;height:44px;border:0;border-radius:13px;background:#f4f3f7;color:var(--muted);font-size:14px;margin-top:8px}
+  .log{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.9}
+  .log b{color:var(--ink);font-weight:500}
+  .q{background:#f6f5f8;border-radius:11px;padding:14px;text-align:center;margin:12px 0}
+  .q .zh{font-size:17px}
+  .q .sp{font-size:20px;letter-spacing:.28em;margin-top:8px;color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>设计稿</h1>
+  <p class="sub">键位图（手指分区）+ 打卡历史（记忆程度 / 点开重打）· 待确认，暂未发布</p>
+
+  <div class="tabs">
+    <button class="tab on" data-p="0">键位图</button>
+    <button class="tab" data-p="1">打卡历史</button>
+  </div>
+
+  <!-- ================= 键位图 ================= -->
+  <div class="pane on" id="p0">
+    <div class="card">
+      <h2>键盘键位图</h2>
+      <p class="note">放在拼写页输入框下方。每个手指负责的键用同一种颜色，左右手之间用分界线隔开。</p>
+
+      <div class="kb" id="kb"></div>
+
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="card">
+      <h2>为什么要有这张图</h2>
+      <p class="note" style="margin:0">
+        孩子打字全靠摸。键位图把「该用哪根手指」直接标出来，比练一 hundred 次才有肌肉记忆快得多。
+        颜色区分左手 / 右手，分界线标出拇指该管的空格。
+      </p>
+    </div>
+  </div>
+
+  <!-- ================= 打卡历史 ================= -->
+  <div class="pane" id="p1">
+    <div class="card" style="background:transparent;box-shadow:none;padding:0">
+      <h2 style="margin-bottom:2px">打卡历史</h2>
+      <p class="note">按天倒序。每个词显示记忆程度，点一下可以重打。</p>
+    </div>
+    <div id="days"></div>
+  </div>
+</div>
+
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <div id="sheetBody"></div>
+</div>
+
+<script>
+/* ============ 手指分区 ============ */
+const F = {
+  lp:{n:'左小指', c:'#F6B8D0', d:'#8C3F63'},
+  lr:{n:'左无名指', c:'#A8CBF2', d:'#2C5C96'},
+  lm:{n:'左中指', c:'#A5E0BE', d:'#1F6B45'},
+  li:{n:'左食指', c:'#F8CF92', d:'#8A5312'},
+  ri:{n:'右食指', c:'#CDB2F0', d:'#54348F'},
+  rm:{n:'右中指', c:'#9ADFD9', d:'#166B66'},
+  rr:{n:'右手无名指', c:'#F4E69A', d:'#7A6512'},
+  rp:{n:'右小指', c:'#F5B4B4', d:'#96322F'},
+  th:{n:'拇指', c:'#D5D8DF', d:'#5C6270'},
+};
+const ROWS = [
+  ['q','w','e','r','t','y','u','i','o','p'],
+  ['a','s','d','f','g','h','j','k','l'],
+  ['z','x','c','v','b','n','m'],
+];
+/* 每个键归哪个手指 —— 标在字母上（QAZ=左小指，WSX=左无名指 …） */
+const OWN = {
+  q:'lp',a:'lp',z:'lp',
+  w:'lr',s:'lr',x:'lr',
+  e:'lm',d:'lm',c:'lm',
+  r:'li',f:'li',v:'li',t:'li',g:'li',b:'li',
+  y:'ri',h:'ri',n:'ri',u:'ri',j:'ri',m:'ri',
+  i:'rm',k:'rm',
+  o:'rr',l:'rr',
+  p:'rp',
+};
+
+function buildKeyboard(){
+  /* 用 SVG 画：手机上 10 个键根本放不下固定宽度（44px×10=440+间距），
+     SVG 按 viewBox 等比缩放，任何屏幕宽度都刚好放下。
+     分界线也画在同一个 SVG 里，坐标和键位严格对得上，不会错位 */
+  const KW=36, GAP=5, ROWH=40, RY=[8,54,100,146];
+  const VBW=10*(KW+GAP)+4, VBH=RY[3]+ROWH+8;
+  let s=`<svg viewBox="0 0 ${VBW} ${VBH}" style="width:100%;height:auto;display:block">`;
+  ROWS.forEach((row,ri)=>{
+    const off=[0,17,34][ri];
+    row.forEach((k,i)=>{
+      const o=OWN[k], f=F[o];
+      const x=off+i*(KW+GAP), y=RY[ri];
+      s+=`<rect x="${x}" y="${y}" width="${KW}" height="${ROWH}" rx="9" fill="${f.c}"/>`;
+      s+=`<text x="${x+KW/2}" y="${y+ROWH/2+5.5}" font-size="15" font-weight="500" fill="${f.d}" text-anchor="middle" font-family="-apple-system,sans-serif">${k.toUpperCase()}</text>`;
+    });
+  });
+  const y4=RY[3];
+  s+=`<rect x="40" y="${y4}" width="62" height="${ROWH}" rx="9" fill="${F.th.c}"/>`;
+  s+=`<text x="71" y="${y4+ROWH/2+5}" font-size="12" fill="${F.th.d}" text-anchor="middle" font-family="-apple-system,sans-serif">⇧</text>`;
+  s+=`<rect x="110" y="${y4}" width="200" height="${ROWH}" rx="9" fill="${F.th.c}"/>`;
+  s+=`<text x="210" y="${y4+ROWH/2+5}" font-size="13" fill="${F.th.d}" text-anchor="middle" font-family="-apple-system,sans-serif">空格（拇指）</text>`;
+  s+=`<rect x="318" y="${y4}" width="58" height="${ROWH}" rx="9" fill="${F.th.c}"/>`;
+  s+=`<text x="347" y="${y4+ROWH/2+5}" font-size="12" fill="${F.th.d}" text-anchor="middle" font-family="-apple-system,sans-serif">⌫</text>`;
+  /* 左右手分界：T|G → G|H → B|N 的折线 */
+  s+=`<path d="M 200 10 L 217 56 L 217 102 L 236 142 L 236 184" fill="none" stroke="#c9c5d4" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 4"/>`;
+  s+=`</svg>`;
+  document.getElementById('kb').innerHTML=s;
+
+  const order = ['lp','lr','lm','li','ri','rm','rr','rp','th'];
+  document.getElementById('legend').innerHTML = order.map(k =>
+    `<div class="lg"><span class="dot" style="background:${F[k].c}"></span>${F[k].n}</div>`
+  ).join('');
+}
+
+/* ============ 打卡历史（示意数据） ============ */
+const LV = [
+  {k:'s',t:'牢',   bg:'--ok-soft',  fg:'--ok'},
+  {k:'m',t:'一般', bg:'--warn-soft',fg:'--warn'},
+  {k:'w',t:'要复习',bg:'--bad-soft', fg:'--bad'},
+];
+function lv(r){ return r >= 80 ? LV[0] : r >= 55 ? LV[1] : LV[2]; }
+function lvColor(r){ return r >= 80 ? '#1d9e75' : r >= 55 ? '#c47f17' : '#e24b4a'; }
+
+const DATA = [
+  { d:'12-19 周五', n:9, min:11, w:[
+    ['favourite','最喜爱的',86,4],['camping','露营',74,2],['library','图书馆',58,3],
+    ['mountain','山',92,5],['weather','天气',66,1],['hiking','徒步',47,2],
+    ['picnic','野餐',81,2],['tent','帐篷',63,1],['forest','森林',39,2]]},
+  { d:'12-18 周四', n:8, min:9, w:[
+    ['museum','博物馆',77,3],['ticket','票',52,1],['camera','相机',69,2],
+    ['souvenir','纪念品',44,2],['postcard','明信片',85,4],['harbour','港口',61,1],
+    ['ferry','渡轮',71,2],['lighthouse','灯塔',55,1]]},
+  { d:'12-17 周三', n:7, min:8, w:[
+    ['journey','旅程',83,3],['ancient','古代的',76,2],['famous','著名的',91,4],
+    ['difficult','困难的',49,2],['manage','管理',64,3],['effort','努力',58,1],
+    ['achieve','实现',72,2]]},
+  { d:'12-16 周二', n:6, min:7, w:[
+    ['subject','学科',88,5],['maths','数学',79,3],['music','音乐',94,6],
+    ['hobby','爱好',68,2],['healthy','健康的',53,1],['exercise','锻炼',45,2]]},
+  { d:'12-15 周一', n:5, min:6, w:[
+    ['pencil','铅笔',95,7],['ruler','尺子',81,4],['notebook','笔记本',73,3],
+    ['crayon','蜡笔',66,2],['eraser','橡皮',59,1]]},
+];
+
+function buildHistory(){
+  document.getElementById('days').innerHTML = DATA.map((day, di) => {
+    const ws = day.w.map((x, i) => {
+      const l = lv(x[2]);
+      return `<button class="w" data-d="${di}" data-i="${i}">
+        <span class="ww">${x[0]}</span>
+        <span class="wcn">${x[1]}</span>
+        <span class="bar"><i style="width:${x[2]}%;background:${lvColor(x[2])}"></i></span>
+        <span class="lv ${l.k}" style="background:var(${l.bg});color:var(${l.fg})">${l.t}</span>
+        <span class="chev">›</span>
+      </button>`;
+    }).join('');
+    return `<div class="day">
+      <div class="dhead">
+        <span class="ddate">${day.d}</span>
+        <span class="dmeta">${day.n} 个词 · ${day.min} 分钟</span>
+        <span class="dsum">已打卡</span>
+      </div>
+      <div class="words">${ws}</div>
+    </div>`;
+  }).join('');
+
+  document.querySelectorAll('.w').forEach(b => {
+    b.onclick = () => openSheet(+b.dataset.d, +b.dataset.i);
+  });
+}
+
+/* ============ 抽屉：单词详情 + 重打 ============ */
+let mode = 'detail';
+function openSheet(di, i){
+  mode = 'detail';
+  const [w, cn, score, reps] = DATA[di].w[i];
+  const l = lv(score);
+  document.getElementById('sheetBody').innerHTML = `
+    <div class="sword">${w}</div>
+    <div class="scn">${cn} · ${DATA[di].d}</div>
+    <div class="stat">
+      <div class="st"><b style="color:${lvColor(score)}">${score}</b><span>记忆程度</span></div>
+      <div class="st"><b>${reps}</b><span>复习次数</span></div>
+      <div class="st"><b>${DATA[di].n}</b><span>当天词数</span></div>
+    </div>
+    <div class="log">
+      最近一次：<b>${DATA[di].d}</b> 答对，拼写 + 例句全过<br>
+      再没复习过 —— 下次到期 <b>明天</b>，建议今天补一次
+    </div>
+    <button class="primary" style="margin-top:16px" onclick="goRedo()">重新打卡这个词</button>
+    <button class="ghost" onclick="closeSheet()">关闭</button>`;
+  document.getElementById('mask').className = 'mask on';
+  document.getElementById('sheet').className = 'sheet on';
+}
+
+function goRedo(){
+  mode = 'redo';
+  document.getElementById('sheetBody').innerHTML = `
+    <div class="sword">重新打卡</div>
+    <div class="scn">跟正常打卡走一样的环节</div>
+    <div class="q">
+      <div class="zh">哪个；哪些</div>
+      <div class="sp">_ _ _ _ _</div>
+    </div>
+    <div class="log">拼写 → 听音选义 → 例句，只考这一个词。<br>走完会合并进今天的打卡记录。</div>
+    <button class="primary" style="margin-top:16px">开始</button>
+    <button class="ghost" onclick="closeSheet()">取消</button>`;
+}
+function closeSheet(){
+  document.getElementById('mask').className = 'mask';
+  document.getElementById('sheet').className = 'sheet';
+}
+document.getElementById('mask').onclick = closeSheet;
+
+/* ============ 初始化 ============ */
+buildKeyboard();
+buildHistory();
+document.querySelectorAll('.tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+    document.querySelectorAll('.pane').forEach(x => x.classList.remove('on'));
+    t.classList.add('on');
+    document.getElementById('p' + t.dataset.p).classList.add('on');
+  };
+});
+</script>
+</body>
+</html>
