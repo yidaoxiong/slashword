@@ -127,6 +127,15 @@ interface AppState {
   /** 切换词书（今天学厚海还是五年级） */
   switchBook: (bookId: string) => Promise<void>
   /**
+   * 确保某本词书的词条已经进了本地库，返回词条列表。
+   *
+   * 为什么要单独有这个：init() 只灌**当前在学的那本**（loadBook(activeBook)）。
+   * 家长端选课面板却能翻到别的词书 —— 那些词条从来没被导入过，
+   * 直接 listEntries 拿到的是空数组，界面上就是一个空白列表，
+   * 看起来像功能坏了。
+   */
+  ensureEntries: (bookId: string) => Promise<WordEntry[]>
+  /**
    * 临时加量：今天想多背几个，不用改每天的默认设置。
    * 返回实际加了几个；一个都没加上时 reason 说明为什么 ——
    * 静默返回 0 的话，用户点了按钮只会觉得 app 坏了。
@@ -701,6 +710,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ phase: 'idle', queue: [], idx: 0, card: null, entry: null, session: null })
   },
 
+  async ensureEntries(bookId) {
+    const list = await repo.listEntries(bookId)
+    if (list.length > 0) return list
+    // 本地没有：内置词书去 JSON 拉一份灌进来，自制词库只能从本地记录里找
+    try {
+      await loadBook(bookId, isCustomBook(get().catalog, bookId))
+    } catch {
+      return list
+    }
+    return repo.listEntries(bookId)
+  },
+
   async addMore(count, kind = 'new') {
     const { config: config0, queue, phase, checkin } = get()
     if (!config0) return { added: 0, reason: '还没有选词书' }
@@ -876,18 +897,32 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     // 打完卡（或停在首页）时重新打卡：把打卡状态放回去，重新进入学习。
     // 不做这一步的话，词排进队列了但没人带着往下走 —— 点了跟没点一样。
-    const reopened: CheckinRecord | null = checkin
+    //
+    // 今天还没有打卡记录时新建一条 —— 不然最后完成时没记录可写，
+    // 连续天数和奖金都会漏算。
+    const t0 = Date.now()
+    const reopened: CheckinRecord = checkin
       ? {
           ...checkin,
           reviewCount: checkin.reviewCount + 1,
           completed: false,
           completedAt: null,
           // 新一轮重新计时
-          sessionStartedAt: Date.now(),
-          updatedAt: Date.now(),
+          sessionStartedAt: t0,
+          updatedAt: t0,
         }
-      : null
-    if (reopened) await repo.putCheckin(reopened)
+      : {
+          userId: getUserId(),
+          date: todayKey(t0),
+          newCount: 0,
+          reviewCount: 1,
+          durationSec: 0,
+          completed: false,
+          completedAt: null,
+          sessionStartedAt: t0,
+          updatedAt: t0,
+        }
+    await repo.putCheckin(reopened)
 
     // 先装数据再切页面：装不上就停在原地说明原因，
     // 不能切到 learning 让 LearnPage 渲染成空白

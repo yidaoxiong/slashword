@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
-import { getRepo } from '../storage'
 import { visibleBooks } from '../core/books'
 import type { WordEntry } from '../types'
-
-const repo = getRepo()
 
 interface LessonRow {
   order: number
   label: string
+  /** 课文题目 / 主题名。有就显示，家长才知道这课讲什么 */
+  title: string
   count: number
 }
 interface UnitGroup {
   order: number
   label: string
+  /** 单元主题，如 "My Favourite Things" */
+  title: string
   lessons: LessonRow[]
   /**
    * 这个单元有没有真正的"课"这一层。
@@ -54,12 +55,23 @@ export function LessonPicker() {
 
   // 读哪本词书的词条：不能只用 store 里的 entries，那是当前 activeBook 的，
   // 家长要能不动 activeBook 就改另一本的勾选
+  //
+  // ensureEntries：本地没有这本词书的词条时去拉一份灌进来。
+  // 只调 listEntries 的话，翻到"当前没在学"的那本会是空白 —— 看着像坏了
+  const [loading, setLoading] = useState(false)
   useEffect(() => {
     if (!bookId) return
     let alive = true
-    void repo.listEntries(bookId).then((list) => {
-      if (alive) setEntries(list)
-    })
+    setLoading(true)
+    void useAppStore
+      .getState()
+      .ensureEntries(bookId)
+      .then((list) => {
+        if (alive) setEntries(list)
+      })
+      .finally(() => {
+        if (alive) setLoading(false)
+      })
     return () => {
       alive = false
     }
@@ -70,13 +82,24 @@ export function LessonPicker() {
     for (const e of entries) {
       let u = byUnit.get(e.unitOrder)
       if (!u) {
-        u = { order: e.unitOrder, label: e.unit, lessons: [], hasLessons: false }
+        u = {
+          order: e.unitOrder,
+          label: e.unit,
+          title: e.unitTitle ?? '',
+          lessons: [],
+          hasLessons: false,
+        }
         byUnit.set(e.unitOrder, u)
       }
       if (e.lesson) u.hasLessons = true
       let l = u.lessons.find((x) => x.order === e.lessonOrder)
       if (!l) {
-        l = { order: e.lessonOrder, label: e.lesson, count: 0 }
+        l = {
+          order: e.lessonOrder,
+          label: e.lesson,
+          title: e.lessonTitle ?? '',
+          count: 0,
+        }
         u.lessons.push(l)
       }
       l.count += 1
@@ -208,24 +231,36 @@ export function LessonPicker() {
       </div>
 
       <div className="mt-3 max-h-72 space-y-2.5 overflow-y-auto">
+        {loading && tree.length === 0 && (
+          <div className="py-6 text-center text-[12px] text-neutral-400">
+            正在载入词书…
+          </div>
+        )}
         {tree.map((u) => {
           const st = unitState(u)
           const words = u.lessons.reduce((n, l) => n + l.count, 0)
           return (
             <div key={u.order}>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => toggleUnit(u)}
-                  className="flex items-center gap-2 text-[12px] font-medium text-neutral-700"
+                  className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-neutral-700"
                 >
                   <Box
                     state={st.all ? 'on' : st.on > 0 ? 'half' : 'off'}
                     onClick={() => toggleUnit(u)}
                   />
-                  <span>{u.label}</span>
+                  <span className="min-w-0 truncate">
+                    {u.label}
+                    {/* 单元主题：五上是 "My Favourite Things"，厚海是"自然与自然现象"。
+                        只显示 "Unit One" 的话，家长完全不知道这一单元讲什么 */}
+                    {u.title && (
+                      <span className="font-normal text-neutral-400"> · {u.title}</span>
+                    )}
+                  </span>
                 </button>
-                <span className="text-[11px] text-neutral-400">
+                <span className="shrink-0 text-[11px] text-neutral-400">
                   {u.hasLessons
                     ? `${st.on}/${st.total} 课`
                     : `${words} 词`}
@@ -242,14 +277,14 @@ export function LessonPicker() {
                         key={k}
                         type="button"
                         onClick={() => toggle(k)}
-                        className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12px] ${
+                        className={`flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12px] ${
                           on
                             ? 'bg-brand-50 text-neutral-800'
                             : 'bg-neutral-50 text-neutral-400'
                         }`}
                       >
                         <span
-                          className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border text-[9px] ${
+                          className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border text-[9px] ${
                             on
                               ? 'border-brand-500 bg-brand-500 text-white'
                               : 'border-neutral-300'
@@ -257,8 +292,16 @@ export function LessonPicker() {
                         >
                           {on ? '✓' : ''}
                         </span>
-                        <span className="truncate">{l.label}</span>
-                        <span className="ml-auto text-[10px] text-neutral-400">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{l.label}</span>
+                          {/* 课文题目。没有的话只显示 "Lesson 1"，等于没分层 */}
+                          {l.title && (
+                            <span className="block truncate text-[10px] leading-tight text-neutral-400">
+                              {l.title}
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 shrink-0 text-[10px] text-neutral-400">
                           {l.count}
                         </span>
                       </button>

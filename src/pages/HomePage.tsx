@@ -4,6 +4,7 @@ import { currentUnitLabel, unlockedCount, unitsOf } from '../core/queue'
 import { LANG_LABEL, langOf } from '../core/lang'
 import { visibleBooks } from '../core/books'
 import { SiteFooter } from '../components/SiteFooter'
+import { HistoryPanel } from '../components/HistoryPanel'
 
 const STEP = 5
 
@@ -19,9 +20,11 @@ export function HomePage() {
     switchBook,
     setConfig,
     addMore,
+    practiceCard,
   } = useAppStore()
   const [adding, setAdding] = useState(false)
   const [msg, setMsg] = useState('')
+  const [showHistory, setShowHistory] = useState(false)
 
   const activeBook = catalog.find((b) => b.id === config?.activeBook)
   const doneToday = checkin?.completed
@@ -224,6 +227,34 @@ export function HomePage() {
             当前词书 {entries.length} 条，按单元顺序推进
           </div>
         </div>
+      )}
+
+      {/* 打卡历史入口。放在首页是必须的 ——
+          学习页只在有会话时进得去，孩子不学的时候就没法翻自己的记录 */}
+      <button
+        type="button"
+        onClick={() => setShowHistory(true)}
+        className="mt-3 flex w-full items-center justify-between rounded-card bg-white px-4 py-3 text-left shadow-sm ring-1 ring-black/5 active:bg-neutral-50"
+      >
+        <div>
+          <div className="text-[13px] font-medium text-neutral-700">打卡历史</div>
+          <div className="mt-0.5 text-[11px] text-neutral-400">
+            每天学了哪些词、现在记得牢不牢
+          </div>
+        </div>
+        <span className="text-[15px] text-neutral-300">›</span>
+      </button>
+
+      {showHistory && (
+        <HistoryPanel
+          onClose={() => setShowHistory(false)}
+          onPractice={async (cardId) => {
+            const r = await practiceCard(cardId)
+            // 成功会切进学习页，这个面板马上会被换掉，不用再提示
+            if (r.ok) setShowHistory(false)
+            return r
+          }}
+        />
       )}
 
       <div className="mt-auto space-y-4 pt-6 text-center">
