@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /**
- * 键盘键位图：标出每个键该用哪根手指。
+ * 完整键盘的键位图：标出每个键该用哪根手指。
  *
  * **只在电脑（桌面浏览器）显示**，手机上不显示 ——
  * 手机上有屏幕键盘，图形化的手指分区反而挤地方；电脑上没有屏幕键盘，
@@ -10,10 +10,9 @@ import { useEffect, useState } from 'react'
  * 直接展开显示在拼写输入框下面，不折叠。电脑屏幕上高度不紧张
  * （没有屏幕键盘占位），折叠起来反而多点一次。
  *
- * 为什么用 SVG 而不是 div 排版：
- * 10 个键排一行，固定宽度在窄屏上放不下（会出血）。
- * SVG 按 viewBox 等比缩放，任何宽度都刚好放下；分界线也画在同一个
- * SVG 里，坐标和键位严格对得上，不会错位。
+ * 覆盖完整的打字区：数字行 → 字母区 → 功能键行，一共 5 行，
+ * 加上 Shift 键上的符号（! @ # …），这样"要打哪个符号按哪个键"也查得到。
+ * 没画 Esc / F1–F12 那一行 —— 功能键不参与盲打，指法上没意义。
  */
 
 /** 手指分区配色：底色 + 字色 + 名字 */
@@ -31,31 +30,105 @@ const F = {
 
 type FingerKey = keyof typeof F
 
-const ROWS = [
-  ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
-  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
-  ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
-]
-
-/** 每个键归哪根手指（QAZ=左小指，WSX=左无名指 …） */
-const OWN: Record<string, FingerKey> = {
-  q: 'lp', a: 'lp', z: 'lp',
-  w: 'lr', s: 'lr', x: 'lr',
-  e: 'lm', d: 'lm', c: 'lm',
-  r: 'li', f: 'li', v: 'li', t: 'li', g: 'li', b: 'li',
-  y: 'ri', h: 'ri', n: 'ri', u: 'ri', j: 'ri', m: 'ri',
-  i: 'rm', k: 'rm',
-  o: 'rr', l: 'rr',
-  p: 'rp',
+interface KeyDef {
+  /** 键面显示的字 */
+  label: string
+  /** 占几个单位宽（标准键盘 1u = 一个字母键） */
+  w: number
+  /** 归哪根手指 */
+  f: FingerKey
+  /** Shift 键上的符号（有就画在左上角） */
+  shift?: string
+  /** 字号（多字符的键要小一点） */
+  size?: number
 }
 
+/** 标准 ANSI 布局，5 行 × 15 单位宽 */
+const ROWS: KeyDef[][] = [
+  // 数字行
+  [
+    { label: '`', w: 1, f: 'lp', shift: '~' },
+    { label: '1', w: 1, f: 'lp', shift: '!' },
+    { label: '2', w: 1, f: 'lr', shift: '@' },
+    { label: '3', w: 1, f: 'lm', shift: '#' },
+    { label: '4', w: 1, f: 'li', shift: '$' },
+    { label: '5', w: 1, f: 'li', shift: '%' },
+    { label: '6', w: 1, f: 'ri', shift: '^' },
+    { label: '7', w: 1, f: 'ri', shift: '&' },
+    { label: '8', w: 1, f: 'rm', shift: '*' },
+    { label: '9', w: 1, f: 'rr', shift: '(' },
+    { label: '0', w: 1, f: 'rp', shift: ')' },
+    { label: '-', w: 1, f: 'rp', shift: '_' },
+    { label: '=', w: 1, f: 'rp', shift: '+' },
+    { label: '⌫', w: 2, f: 'rp', size: 14 },
+  ],
+  // 字母上行
+  [
+    { label: 'Tab', w: 1.5, f: 'lp', size: 11 },
+    { label: 'Q', w: 1, f: 'lp' },
+    { label: 'W', w: 1, f: 'lr' },
+    { label: 'E', w: 1, f: 'lm' },
+    { label: 'R', w: 1, f: 'li' },
+    { label: 'T', w: 1, f: 'li' },
+    { label: 'Y', w: 1, f: 'ri' },
+    { label: 'U', w: 1, f: 'ri' },
+    { label: 'I', w: 1, f: 'rm' },
+    { label: 'O', w: 1, f: 'rr' },
+    { label: 'P', w: 1, f: 'rp' },
+    { label: '[', w: 1, f: 'rp', shift: '{' },
+    { label: ']', w: 1, f: 'rp', shift: '}' },
+    { label: '\\', w: 1.5, f: 'rp', shift: '|' },
+  ],
+  // 字母中行
+  [
+    { label: 'Caps', w: 1.75, f: 'lp', size: 11 },
+    { label: 'A', w: 1, f: 'lp' },
+    { label: 'S', w: 1, f: 'lr' },
+    { label: 'D', w: 1, f: 'lm' },
+    { label: 'F', w: 1, f: 'li' },
+    { label: 'G', w: 1, f: 'li' },
+    { label: 'H', w: 1, f: 'ri' },
+    { label: 'J', w: 1, f: 'ri' },
+    { label: 'K', w: 1, f: 'rm' },
+    { label: 'L', w: 1, f: 'rr' },
+    { label: ';', w: 1, f: 'rp', shift: ':' },
+    { label: "'", w: 1, f: 'rp', shift: '"' },
+    { label: '回车', w: 2.25, f: 'rp', size: 12 },
+  ],
+  // 字母下行
+  [
+    { label: 'Shift', w: 2.25, f: 'lp', size: 11 },
+    { label: 'Z', w: 1, f: 'lp' },
+    { label: 'X', w: 1, f: 'lr' },
+    { label: 'C', w: 1, f: 'lm' },
+    { label: 'V', w: 1, f: 'li' },
+    { label: 'B', w: 1, f: 'li' },
+    { label: 'N', w: 1, f: 'ri' },
+    { label: 'M', w: 1, f: 'ri' },
+    { label: ',', w: 1, f: 'rm', shift: '<' },
+    { label: '.', w: 1, f: 'rr', shift: '>' },
+    { label: '/', w: 1, f: 'rp', shift: '?' },
+    { label: 'Shift', w: 2.75, f: 'rp', size: 11 },
+  ],
+  // 底排
+  [
+    { label: 'Ctrl', w: 1.25, f: 'lp', size: 11 },
+    { label: 'Win', w: 1.25, f: 'th', size: 11 },
+    { label: 'Alt', w: 1.25, f: 'th', size: 11 },
+    { label: '空格', w: 6.25, f: 'th', size: 12 },
+    { label: 'Alt', w: 1.25, f: 'th', size: 11 },
+    { label: 'Win', w: 1.25, f: 'th', size: 11 },
+    { label: '菜单', w: 1.25, f: 'th', size: 11 },
+    { label: 'Ctrl', w: 1.25, f: 'rp', size: 11 },
+  ],
+]
+
+const U = 40 // 1 单位 = 40px（键 36 + 间隙 4）
 const KW = 36
-const GAP = 5
-const ROWH = 40
-const RY = [8, 54, 100, 146]
-const ROW_OFF = [0, 17, 34]
-const VBW = 10 * (KW + GAP) + 4
-const VBH = RY[3] + ROWH + 8
+const ROW_PITCH = 40
+const TOP = 4
+const VBW = 15 * U
+const VBH = TOP + ROWS.length * ROW_PITCH
 
 const LEGEND_ORDER: FingerKey[] = [
   'lp', 'lr', 'lm', 'li', 'ri', 'rm', 'rr', 'rp', 'th',
@@ -99,90 +172,68 @@ export function KeyFingerMap() {
         </span>
       </div>
 
-      <div className="mx-auto w-full max-w-[440px]">
+      <div className="mx-auto w-full max-w-[560px]">
         {/*
-          高度跟着视口缩：min(200px, 20vh)。
-          矮窗口（笔记本浏览器 700px 左右）上整块能省下 50 多 px，
-          卡片才不会被底部导航栏切到。SVG 按 viewBox 等比缩放，
-          字和键不会失真，只是整体变小 —— 参照图本来就该随屏幕缩。
+          宽度随视口高度收：min(100%, 57vh)。
+          完整键盘的宽高比约 2.9:1，57vh 对应的就是高度不超过 20vh ——
+          矮窗口上整块能省下几十 px，卡片才不会被底部导航栏切到。
+          SVG 按 viewBox 等比缩放，键和字不会失真。
         */}
         <svg
           viewBox={`0 0 ${VBW} ${VBH}`}
           style={{
-            height: 'min(200px, 20vh)',
-            width: 'auto',
-            maxWidth: '100%',
+            width: 'min(100%, 57vh)',
+            height: 'auto',
             display: 'block',
             margin: '0 auto',
           }}
         >
-          {ROWS.map((row, ri) =>
-            row.map((k, i) => {
-              const f = F[OWN[k]]
-              const x = ROW_OFF[ri] + i * (KW + GAP)
-              const y = RY[ri]
+          {ROWS.map((row, ri) => {
+            let unit = 0
+            return row.map((k) => {
+              const x = unit * U
+              unit += k.w
+              const y = TOP + ri * ROW_PITCH
+              const w = k.w * U - (U - KW)
+              const f = F[k.f]
+              const fs = k.size ?? 15
               return (
-                <g key={k}>
-                  <rect
-                    x={x}
-                    y={y}
-                    width={KW}
-                    height={ROWH}
-                    rx={9}
-                    fill={f.c}
-                  />
+                <g key={`${ri}-${k.label}-${x}`}>
+                  <rect x={x} y={y} width={w} height={KW} rx={8} fill={f.c} />
+                  {k.shift && (
+                    <text
+                      x={x + 5}
+                      y={y + 11}
+                      fontSize={9}
+                      fill={f.d}
+                      opacity={0.75}
+                      fontFamily="-apple-system,sans-serif"
+                    >
+                      {k.shift}
+                    </text>
+                  )}
                   <text
-                    x={x + KW / 2}
-                    y={y + ROWH / 2 + 5.5}
-                    fontSize={15}
+                    x={x + w / 2}
+                    y={y + (k.shift ? KW / 2 + 7 : KW / 2 + 5.5)}
+                    fontSize={fs}
                     fontWeight={500}
                     fill={f.d}
                     textAnchor="middle"
                     fontFamily="-apple-system,sans-serif"
                   >
-                    {k.toUpperCase()}
+                    {k.label}
                   </text>
                 </g>
               )
-            }),
-          )}
-          {/* 功能键：Shift / 空格 / 退格都归拇指 */}
-          <rect x={40} y={RY[3]} width={62} height={ROWH} rx={9} fill={F.th.c} />
-          <text
-            x={71}
-            y={RY[3] + ROWH / 2 + 5}
-            fontSize={12}
-            fill={F.th.d}
-            textAnchor="middle"
-            fontFamily="-apple-system,sans-serif"
-          >
-            ⇧
-          </text>
-          <rect x={110} y={RY[3]} width={200} height={ROWH} rx={9} fill={F.th.c} />
-          <text
-            x={210}
-            y={RY[3] + ROWH / 2 + 5}
-            fontSize={13}
-            fill={F.th.d}
-            textAnchor="middle"
-            fontFamily="-apple-system,sans-serif"
-          >
-            空格（拇指）
-          </text>
-          <rect x={318} y={RY[3]} width={58} height={ROWH} rx={9} fill={F.th.c} />
-          <text
-            x={347}
-            y={RY[3] + ROWH / 2 + 5}
-            fontSize={12}
-            fill={F.th.d}
-            textAnchor="middle"
-            fontFamily="-apple-system,sans-serif"
-          >
-            ⌫
-          </text>
-          {/* 左右手分界：T|G → G|H → B|N 的折线（真实手型，不是直线） */}
+            })
+          })}
+          {/*
+            左右手分界（阶梯线）：5|6 → T|Y → G|H → B|N。
+            每行的边界位置不一样（数字行的 ` 键也占一个单位），
+            所以画成台阶而不是直线。横段落在行与行的空隙里，不压着键。
+          */}
           <path
-            d="M 200 10 L 217 56 L 217 102 L 236 142 L 236 184"
+            d="M 238 4 L 238 42 L 258 42 L 258 82 L 268 82 L 268 122 L 288 122 L 288 164"
             fill="none"
             stroke="#b9b5c6"
             strokeWidth={2.5}
