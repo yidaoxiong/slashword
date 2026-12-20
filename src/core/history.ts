@@ -69,12 +69,29 @@ export async function buildHistory(
   repo: Repository,
   userId: string,
   now: number,
+  /** 只看这一本词书的记录。不传＝全部 */
+  book?: string,
 ): Promise<HistoryDay[]> {
-  const [logs, cards, checkins] = await Promise.all([
+  const [allLogs, allCards, checkins] = await Promise.all([
     repo.listLogs(userId),
     repo.listCards(userId),
     repo.listCheckins(userId),
   ])
+  if (allLogs.length === 0) return []
+
+  /**
+   * 按词书过滤。
+   *
+   * 一本词书一份历史：家长打开「五年级上」时看到的不该是厚海的词混在里面 ——
+   * 两本教材的进度本来就要分开看。
+   */
+  const cards = book
+    ? allCards.filter((c) => c.book === book)
+    : allCards
+  const cardIds = new Set(cards.map((c) => c.id))
+  const logs = book
+    ? allLogs.filter((l) => cardIds.has(l.cardId))
+    : allLogs
   if (logs.length === 0) return []
 
   const cardById = new Map<string, Card>(cards.map((c) => [c.id, c]))

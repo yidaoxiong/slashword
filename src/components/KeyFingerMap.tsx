@@ -1,19 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 /**
  * 键盘键位图：标出每个键该用哪根手指。
  *
- * 孩子打字全靠摸。键位图把「该用哪根手指」直接标出来，
- * 比练一百次才有肌肉记忆快得多。
+ * **只在电脑（桌面浏览器）显示**，手机上不显示 ——
+ * 手机上有屏幕键盘，图形化的手指分区反而挤地方；电脑上没有屏幕键盘，
+ * 这张图才是"哪个键归哪根手指"的参照。
+ *
+ * 直接展开显示在拼写输入框下面，不折叠。电脑屏幕上高度不紧张
+ * （没有屏幕键盘占位），折叠起来反而多点一次。
  *
  * 为什么用 SVG 而不是 div 排版：
- * 手机横屏也就 ~390px 宽，10 个 44px 的键放不下（会出血）。
- * SVG 按 viewBox 等比缩放，任何屏宽都刚好放下；分界线也画在同一个
+ * 10 个键排一行，固定宽度在窄屏上放不下（会出血）。
+ * SVG 按 viewBox 等比缩放，任何宽度都刚好放下；分界线也画在同一个
  * SVG 里，坐标和键位严格对得上，不会错位。
- *
- * 为什么展开时用底部抽屉而不是就地展开：
- * 横屏只有 393px 高，就地展开会把卡片顶出屏幕。抽屉浮在最上层，
- * 不占布局，也不影响孩子当前这道题。
  */
 
 /** 手指分区配色：底色 + 字色 + 名字 */
@@ -61,165 +61,139 @@ const LEGEND_ORDER: FingerKey[] = [
   'lp', 'lr', 'lm', 'li', 'ri', 'rm', 'rr', 'rp', 'th',
 ]
 
+/**
+ * 是不是桌面浏览器。
+ *
+ * 两个条件都要：
+ * - (hover: hover) and (pointer: fine) —— 有真鼠标。触屏设备哪怕接了
+ *   键盘也还是 coarse，那种情况不该塞这张图进去挤地方
+ * - 宽度 ≥ 1024 —— iPad 横屏正好 1024，不该被算成"电脑"；
+ *   笔记本窗口开窄了也自然就不显示了
+ */
+function isDesktop(): boolean {
+  if (typeof window === 'undefined') return false
+  const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  return fine && window.innerWidth >= 1024
+}
+
 export function KeyFingerMap() {
-  const [open, setOpen] = useState(false)
+  const [desktop, setDesktop] = useState(isDesktop)
+
+  // 窗口拉宽拉窄要跟着变 —— 用户在电脑上把窗口拖一半就该收起来
+  useEffect(() => {
+    const onResize = () => setDesktop(isDesktop())
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  if (!desktop) return null
 
   return (
-    <>
-      {/* 折叠态就一行，不占地方 —— 手机上每一行都换算成键高 */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-neutral-200 py-1.5 text-[12px] text-neutral-400 active:bg-neutral-50 short:mt-1"
-      >
-        <span className="text-[13px] leading-none">⌨</span>
-        手指分区
-      </button>
+    <div className="mt-3 rounded-xl bg-neutral-50/70 p-3">
+      <div className="mb-1.5 flex items-baseline justify-between">
+        <span className="text-[12px] font-medium text-neutral-500">
+          键盘键位图
+        </span>
+        <span className="text-[11px] text-neutral-400">
+          颜色是手指分区，虚线是左右手分界
+        </span>
+      </div>
 
-      {open && (
-        <div className="fixed inset-0 z-50">
-          <div
-            className="absolute inset-0 bg-black/35"
-            onClick={() => setOpen(false)}
-          />
-          <div className="absolute inset-x-0 bottom-0 max-h-[86vh] overflow-auto rounded-t-2xl bg-white px-4 pb-6 pt-3 shadow-2xl">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-200" />
-
-            <div className="flex items-center justify-between">
-              <div className="text-[14px] font-medium text-neutral-800">
-                键盘键位图
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-md px-2 py-1 text-[13px] text-neutral-400 active:bg-neutral-50"
-              >
-                收起
-              </button>
-            </div>
-            <div className="text-[12px] text-neutral-400">
-              颜色是手指分区，虚线是左右手分界
-            </div>
-
-            <div className="mt-3">
-              <svg
-                viewBox={`0 0 ${VBW} ${VBH}`}
-                style={{ width: '100%', height: 'auto', display: 'block' }}
-              >
-                {ROWS.map((row, ri) =>
-                  row.map((k, i) => {
-                    const f = F[OWN[k]]
-                    const x = ROW_OFF[ri] + i * (KW + GAP)
-                    const y = RY[ri]
-                    return (
-                      <g key={k}>
-                        <rect
-                          x={x}
-                          y={y}
-                          width={KW}
-                          height={ROWH}
-                          rx={9}
-                          fill={f.c}
-                        />
-                        <text
-                          x={x + KW / 2}
-                          y={y + ROWH / 2 + 5.5}
-                          fontSize={15}
-                          fontWeight={500}
-                          fill={f.d}
-                          textAnchor="middle"
-                          fontFamily="-apple-system,sans-serif"
-                        >
-                          {k.toUpperCase()}
-                        </text>
-                      </g>
-                    )
-                  }),
-                )}
-                {/* 功能键：Shift / 空格 / 退格都归拇指 */}
-                <rect
-                  x={40}
-                  y={RY[3]}
-                  width={62}
-                  height={ROWH}
-                  rx={9}
-                  fill={F.th.c}
-                />
-                <text
-                  x={71}
-                  y={RY[3] + ROWH / 2 + 5}
-                  fontSize={12}
-                  fill={F.th.d}
-                  textAnchor="middle"
-                  fontFamily="-apple-system,sans-serif"
-                >
-                  ⇧
-                </text>
-                <rect
-                  x={110}
-                  y={RY[3]}
-                  width={200}
-                  height={ROWH}
-                  rx={9}
-                  fill={F.th.c}
-                />
-                <text
-                  x={210}
-                  y={RY[3] + ROWH / 2 + 5}
-                  fontSize={13}
-                  fill={F.th.d}
-                  textAnchor="middle"
-                  fontFamily="-apple-system,sans-serif"
-                >
-                  空格（拇指）
-                </text>
-                <rect
-                  x={318}
-                  y={RY[3]}
-                  width={58}
-                  height={ROWH}
-                  rx={9}
-                  fill={F.th.c}
-                />
-                <text
-                  x={347}
-                  y={RY[3] + ROWH / 2 + 5}
-                  fontSize={12}
-                  fill={F.th.d}
-                  textAnchor="middle"
-                  fontFamily="-apple-system,sans-serif"
-                >
-                  ⌫
-                </text>
-                {/* 左右手分界：T|G → G|H → B|N 的折线（真实手型，不是直线） */}
-                <path
-                  d="M 200 10 L 217 56 L 217 102 L 236 142 L 236 184"
-                  fill="none"
-                  stroke="#c9c5d4"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeDasharray="5 4"
-                />
-              </svg>
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5">
-              {LEGEND_ORDER.map((k) => (
-                <div
-                  key={k}
-                  className="flex items-center gap-1.5 text-[11px] text-neutral-500"
-                >
-                  <span
-                    className="inline-block h-2.5 w-2.5 rounded-full"
-                    style={{ background: F[k].c }}
+      <div className="mx-auto w-full max-w-[520px]">
+        <svg
+          viewBox={`0 0 ${VBW} ${VBH}`}
+          style={{ width: '100%', height: 'auto', display: 'block' }}
+        >
+          {ROWS.map((row, ri) =>
+            row.map((k, i) => {
+              const f = F[OWN[k]]
+              const x = ROW_OFF[ri] + i * (KW + GAP)
+              const y = RY[ri]
+              return (
+                <g key={k}>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={KW}
+                    height={ROWH}
+                    rx={9}
+                    fill={f.c}
                   />
-                  {F[k].n}
-                </div>
-              ))}
-            </div>
+                  <text
+                    x={x + KW / 2}
+                    y={y + ROWH / 2 + 5.5}
+                    fontSize={15}
+                    fontWeight={500}
+                    fill={f.d}
+                    textAnchor="middle"
+                    fontFamily="-apple-system,sans-serif"
+                  >
+                    {k.toUpperCase()}
+                  </text>
+                </g>
+              )
+            }),
+          )}
+          {/* 功能键：Shift / 空格 / 退格都归拇指 */}
+          <rect x={40} y={RY[3]} width={62} height={ROWH} rx={9} fill={F.th.c} />
+          <text
+            x={71}
+            y={RY[3] + ROWH / 2 + 5}
+            fontSize={12}
+            fill={F.th.d}
+            textAnchor="middle"
+            fontFamily="-apple-system,sans-serif"
+          >
+            ⇧
+          </text>
+          <rect x={110} y={RY[3]} width={200} height={ROWH} rx={9} fill={F.th.c} />
+          <text
+            x={210}
+            y={RY[3] + ROWH / 2 + 5}
+            fontSize={13}
+            fill={F.th.d}
+            textAnchor="middle"
+            fontFamily="-apple-system,sans-serif"
+          >
+            空格（拇指）
+          </text>
+          <rect x={318} y={RY[3]} width={58} height={ROWH} rx={9} fill={F.th.c} />
+          <text
+            x={347}
+            y={RY[3] + ROWH / 2 + 5}
+            fontSize={12}
+            fill={F.th.d}
+            textAnchor="middle"
+            fontFamily="-apple-system,sans-serif"
+          >
+            ⌫
+          </text>
+          {/* 左右手分界：T|G → G|H → B|N 的折线（真实手型，不是直线） */}
+          <path
+            d="M 200 10 L 217 56 L 217 102 L 236 142 L 236 184"
+            fill="none"
+            stroke="#b9b5c6"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeDasharray="5 4"
+          />
+        </svg>
+      </div>
+
+      <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
+        {LEGEND_ORDER.map((k) => (
+          <div
+            key={k}
+            className="flex items-center gap-1.5 text-[11px] text-neutral-500"
+          >
+            <span
+              className="inline-block h-2.5 w-2.5 rounded-full"
+              style={{ background: F[k].c }}
+            />
+            {F[k].n}
           </div>
-        </div>
-      )}
-    </>
+        ))}
+      </div>
+    </div>
   )
 }

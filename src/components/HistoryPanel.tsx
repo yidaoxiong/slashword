@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { buildHistory, type HistoryDay, type HistoryWord } from '../core/history'
 import { BADGE_TEXT, type MemoryBadge } from '../core/memory'
 import { getRepo } from '../storage'
+import { useAppStore } from '../store/useAppStore'
 import { getUserId } from '../store/useAuthStore'
 
 /**
@@ -35,6 +36,7 @@ export function HistoryPanel({
   onClose: () => void
   onPractice: (cardId: string) => Promise<{ ok: boolean; reason?: string }>
 }) {
+  const { config, catalog } = useAppStore()
   const [days, setDays] = useState<HistoryDay[] | null>(null)
   const [picked, setPicked] = useState<HistoryWord | null>(null)
   /** 二次确认：点了"重新打卡"先问一遍，别一不小心就排进队列 */
@@ -42,15 +44,22 @@ export function HistoryPanel({
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
 
+  // 只看当前这本词书的历史。开着五上时看到厚海的词混在里面，
+  // 两本教材的进度就分不清了
+  const bookId = config?.activeBook
+  const bookName =
+    catalog.find((b) => b.id === bookId)?.name ?? '当前词书'
+
   useEffect(() => {
     let alive = true
-    void buildHistory(getRepo(), getUserId(), Date.now()).then((d) => {
+    setDays(null)
+    void buildHistory(getRepo(), getUserId(), Date.now(), bookId).then((d) => {
       if (alive) setDays(d)
     })
     return () => {
       alive = false
     }
-  }, [])
+  }, [bookId])
 
   const doPractice = async () => {
     if (!picked) return
@@ -75,7 +84,7 @@ export function HistoryPanel({
               打卡历史
             </div>
             <div className="text-[11px] text-neutral-400">
-              点一个词可以重新打卡
+              {bookName} · 点一个词可以重新打卡
             </div>
           </div>
           <button
