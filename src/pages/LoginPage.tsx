@@ -124,6 +124,15 @@ export function LoginPage({ onClose }: { onClose: () => void }) {
           onChange={(e) => setPass(e.target.value)}
           type="password"
           placeholder="密码"
+          // iOS 上这几个属性必须显式关掉：
+          // 自动大写会把 "alex123" 变成 "Alex123"，
+          // 自动更正会把某些符号替换掉，密码管理器还会拿旧密码自动填 ——
+          // 三者都会让明明正确的密码变成"密码错误"。
+          // 用户名那个框早就加了 autoCapitalize="none"，密码框漏了。
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void submit()
           }}
