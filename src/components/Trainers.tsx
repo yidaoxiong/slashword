@@ -3,10 +3,12 @@ import type { Person, WordEntry } from '../types'
 import { PERSON_LABEL } from '../types'
 import { estimateDuration, speak } from '../lib/speech'
 import { useTyping } from '../lib/useTyping'
+import { useEditableText } from '../lib/useEditableText'
 import { blankOut, checkSpelling, normalize } from '../lib/spell'
 import type { SpellIssue } from '../lib/spell'
 import { LetterKeyboard } from './LetterKeyboard'
 import { KeyFingerMap } from './KeyFingerMap'
+import { TypedText } from './TypedText'
 
 interface TrainerProps {
   entry: WordEntry
@@ -189,9 +191,12 @@ function useAdvance(onDone: TrainerProps['onDone']) {
 
 function TypingHint() {
   // 手机上本来就只有屏幕键盘，这句提示没信息量，矮屏直接省掉 —— 一屏放得下更要紧
+  // 但电脑 / iPad 上不隐藏：改错只能从末尾删是以前的老毛病，得告诉孩子能按方向键
   return (
-    <div className="mt-2 text-center text-[11px] text-neutral-300 short:hidden">
+    <div className="mt-2 text-center text-[11px] leading-relaxed text-neutral-300 short:hidden">
       可以直接敲键盘，也可以点下面的字母
+      <br />
+      输错了按 ← → 移光标，或直接点那个字母
     </div>
   )
 }
@@ -215,7 +220,9 @@ function PeekButton({ used, onClick }: { used: boolean; onClick: () => void }) {
 
 /** 环节一：拼写 —— 先自己拼，写完再听发音验证 */
 export function SpellTrainer({ entry, hint, strict = false, showKeyboard = true, onDone }: TrainerProps) {
-  const [value, setValue] = useState('')
+  // 带光标：输错的字母不用一路删到末尾，左右键挪过去改
+  const ed = useEditableText(40)
+  const value = ed.value
   const [checked, setChecked] = useState(false)
   const [ok, setOk] = useState(false)
   const [usedHint, setUsedHint] = useState(false)
@@ -229,7 +236,7 @@ export function SpellTrainer({ entry, hint, strict = false, showKeyboard = true,
   const finishRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    setValue('')
+    ed.reset()
     setChecked(false)
     setOk(false)
     setUsedHint(false)
@@ -257,8 +264,13 @@ export function SpellTrainer({ entry, hint, strict = false, showKeyboard = true,
 
   useTyping({
     enabled: !checked,
-    onChar: (ch) => setValue((v) => (v + ch).slice(0, 40)),
-    onBackspace: () => setValue((v) => v.slice(0, -1)),
+    onChar: ed.type,
+    onBackspace: ed.backspace,
+    onLeft: ed.left,
+    onRight: ed.right,
+    onDelete: ed.del,
+    onHome: ed.home,
+    onEnd: ed.end,
     onSubmit: submit,
   })
 
@@ -294,7 +306,14 @@ export function SpellTrainer({ entry, hint, strict = false, showKeyboard = true,
               : 'border-neutral-200 bg-neutral-50'
           }`}
         >
-          {value || (
+          {value ? (
+            <TypedText
+              value={value}
+              cursor={ed.cursor}
+              caret={!checked}
+              onMove={checked ? undefined : ed.moveTo}
+            />
+          ) : (
             <span className="text-[13px] tracking-normal text-neutral-300">
               拼出这个单词
             </span>
@@ -355,8 +374,8 @@ export function SpellTrainer({ entry, hint, strict = false, showKeyboard = true,
       <div className="mt-5 land:mt-0 land:flex-1 land:min-w-0 land:self-start">
         <LetterKeyboard
           disabled={checked}
-          onKey={(ch) => setValue((v) => (v + ch).slice(0, 40))}
-          onBackspace={() => setValue((v) => v.slice(0, -1))}
+          onKey={ed.type}
+          onBackspace={ed.backspace}
           onSubmit={submit}
           visible={showKeyboard}
           lang={entry.lang}
@@ -381,7 +400,8 @@ export function ExampleTrainer({
   strict = false,
   onDone,
 }: TrainerProps & { canSkip?: boolean }) {
-  const [value, setValue] = useState('')
+  const ed = useEditableText(40)
+  const value = ed.value
   const [checked, setChecked] = useState(false)
   const [ok, setOk] = useState(false)
   const [usedHint, setUsedHint] = useState(false)
@@ -400,7 +420,7 @@ export function ExampleTrainer({
   )
 
   useEffect(() => {
-    setValue('')
+    ed.reset()
     setChecked(false)
     setOk(false)
     setUsedHint(false)
@@ -446,8 +466,13 @@ export function ExampleTrainer({
 
   useTyping({
     enabled: !checked,
-    onChar: (ch) => setValue((v) => (v + ch).slice(0, 40)),
-    onBackspace: () => setValue((v) => v.slice(0, -1)),
+    onChar: ed.type,
+    onBackspace: ed.backspace,
+    onLeft: ed.left,
+    onRight: ed.right,
+    onDelete: ed.del,
+    onHome: ed.home,
+    onEnd: ed.end,
     onSubmit: submit,
   })
 
@@ -483,7 +508,14 @@ export function ExampleTrainer({
               : 'border-neutral-200 bg-neutral-50'
           }`}
         >
-          {value || (
+          {value ? (
+            <TypedText
+              value={value}
+              cursor={ed.cursor}
+              caret={!checked}
+              onMove={checked ? undefined : ed.moveTo}
+            />
+          ) : (
             <span className="text-[13px] tracking-normal text-neutral-300">
               {canSkip ? '按 ⏎ 跳过，或再写一遍' : '拼写单词'}
             </span>
@@ -547,8 +579,8 @@ export function ExampleTrainer({
       <div className="mt-5 land:mt-0 land:flex-1 land:min-w-0 land:self-start">
         <LetterKeyboard
           disabled={checked}
-          onKey={(ch) => setValue((v) => (v + ch).slice(0, 40))}
-          onBackspace={() => setValue((v) => v.slice(0, -1))}
+          onKey={ed.type}
+          onBackspace={ed.backspace}
           onSubmit={submit}
           visible={showKeyboard}
           lang={entry.lang}
@@ -725,7 +757,8 @@ export function ConjugationTrainer({
   }, [sets])
 
   const [i, setI] = useState(0)
-  const [value, setValue] = useState('')
+  const ed = useEditableText(24)
+  const value = ed.value
   const [checked, setChecked] = useState(false)
   const [okNow, setOkNow] = useState(false)
   const [marks, setMarks] = useState<boolean[]>([])
@@ -751,8 +784,13 @@ export function ConjugationTrainer({
 
   useTyping({
     enabled: !checked,
-    onChar: (ch: string) => setValue((v) => (v + ch).slice(0, 24)),
-    onBackspace: () => setValue((v) => v.slice(0, -1)),
+    onChar: ed.type,
+    onBackspace: ed.backspace,
+    onLeft: ed.left,
+    onRight: ed.right,
+    onDelete: ed.del,
+    onHome: ed.home,
+    onEnd: ed.end,
     onSubmit: submit,
   })
 
@@ -763,7 +801,7 @@ export function ConjugationTrainer({
     const t = setTimeout(() => {
       if (i + 1 < plan.pool.length) {
         setI(i + 1)
-        setValue('')
+        ed.reset()
         setChecked(false)
         setOkNow(false)
       } else {
@@ -814,7 +852,14 @@ export function ConjugationTrainer({
               : 'border-neutral-200 bg-neutral-50'
           }`}
         >
-          {value || (
+          {value ? (
+            <TypedText
+              value={value}
+              cursor={ed.cursor}
+              caret={!checked}
+              onMove={checked ? undefined : ed.moveTo}
+            />
+          ) : (
             <span className="text-[13px] tracking-normal text-neutral-300">
               写出变位形式
             </span>
@@ -866,8 +911,8 @@ export function ConjugationTrainer({
       <div className="mt-5">
         <LetterKeyboard
           disabled={checked}
-          onKey={(ch) => setValue((v) => (v + ch).slice(0, 24))}
-          onBackspace={() => setValue((v) => v.slice(0, -1))}
+          onKey={ed.type}
+          onBackspace={ed.backspace}
           onSubmit={submit}
           visible={showKeyboard}
           lang={entry.lang}

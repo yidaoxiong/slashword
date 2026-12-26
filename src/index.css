@@ -206,3 +206,18 @@ button {
 .pop {
   animation: pop 0.22s ease-out;
 }
+
+/* 输入光标：闪一下，让孩子知道现在插到哪个字母后面了 */
+@keyframes caret-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0.15;
+  }
+}
+.caret-blink {
+  animation: caret-blink 1.1s steps(1, end) infinite;
+}
